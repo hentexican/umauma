@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WIN5予想">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>WIN5予想ワークベンチ</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-block">
+      <div class="track-mark" aria-hidden="true">
+        <span></span>
+      </div>
+      <div>
+        <p class="kicker">Weekend Racing Model</p>
+        <h1>WIN5予想ワークベンチ</h1>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn ghost" id="loadSampleBtn" type="button">サンプル読込</button>
+      <button class="btn ghost" id="copyChatGptPromptBtn" type="button">ChatGPT用</button>
+      <button class="btn ghost" id="importAiBtn" type="button">AI結果反映</button>
+      <button class="btn ghost" id="exportBtn" type="button">JSON保存</button>
+      <button class="btn primary" id="saveBtn" type="button">保存</button>
+    </div>
+  </header>
+
+  <section class="mobile-ready-banner" id="mobileReadyBanner">
+    <div>
+      <strong>スマホ単独運用モード</strong>
+      <span>公開URLに置くと、ホーム画面から起動して毎週の入力を保存できます。</span>
+    </div>
+    <button class="mini-btn" id="installAppBtn" type="button" hidden>追加</button>
+  </section>
+
+  <main class="app-shell">
+    <aside class="side-panel">
+      <section class="panel">
+        <h2>開催設定</h2>
+        <label class="field">
+          <span>開催日</span>
+          <input id="meetingDate" type="date">
+        </label>
+        <label class="field">
+          <span>点数上限</span>
+          <input id="pointLimit" type="number" min="1" max="10000" step="1">
+        </label>
+        <label class="field">
+          <span>1点あたり</span>
+          <div class="inline-input">
+            <input id="unitStake" type="number" min="100" step="100">
+            <b>円</b>
+          </div>
+        </label>
+        <label class="field">
+          <span>モデル</span>
+          <select id="modelMode">
+            <option value="balanced">バランス</option>
+            <option value="hit">的中率重視</option>
+            <option value="value">妙味重視</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>外部サイト数</span>
+          <input id="sourceCount" type="number" min="10" max="30" step="1">
+        </label>
+      </section>
+
+      <section class="panel automation-panel">
+        <h2>自動取り込み</h2>
+        <div class="automation-actions">
+          <button class="btn primary" id="fetchWin5Btn" type="button">今週WIN5</button>
+          <button class="btn ghost" id="openEntriesCsvBtn" type="button">出馬表CSV</button>
+          <button class="btn ghost" id="updateOddsBtn" type="button">オッズ更新</button>
+          <button class="btn ghost" id="fetchExternalScoresBtn" type="button">予想サイト</button>
+          <button class="btn primary" id="runAiPredictBtn" type="button">AI予想</button>
+        </div>
+        <div class="automation-status" id="automationStatus">公開URL化後、Netlify Functions 経由で動きます。</div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>重み</h2>
+          <button class="mini-btn" id="resetWeightsBtn" type="button">初期化</button>
+        </div>
+        <div id="weights" class="weights"></div>
+      </section>
+
+      <section class="panel">
+        <h2>外部情報メモ</h2>
+        <textarea id="sourceMemo" rows="7" placeholder="サイト、新聞、外部AIの見解をここに残せます。"></textarea>
+      </section>
+    </aside>
+
+    <section class="work-area">
+      <nav class="race-tabs" id="raceTabs" aria-label="WIN5対象レース"></nav>
+
+      <section class="panel race-panel">
+        <div class="race-form" id="raceForm"></div>
+        <div class="table-toolbar">
+          <div>
+            <h2 id="tableTitle">出走馬評価</h2>
+            <p id="raceSummary" class="muted"></p>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn ghost" id="importCsvBtn" type="button">CSV取込</button>
+            <button class="btn ghost" id="copyCsvBtn" type="button">CSV出力</button>
+            <button class="btn primary" id="addHorseBtn" type="button">馬を追加</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="horse-table">
+            <thead>
+              <tr>
+                <th>番</th>
+                <th>馬名</th>
+                <th>オッズ</th>
+                <th>人気</th>
+                <th>近走</th>
+                <th>馬場</th>
+                <th>距離</th>
+                <th>騎手</th>
+                <th>展開</th>
+                <th>サイト</th>
+                <th>AI</th>
+                <th>手入力</th>
+                <th>総合</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="horseRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <aside class="result-panel">
+      <section class="panel score-card">
+        <h2>買い目提案</h2>
+        <div class="score-grid">
+          <div>
+            <span>推奨点数</span>
+            <strong id="totalPoints">0</strong>
+          </div>
+          <div>
+            <span>想定金額</span>
+            <strong id="totalCost">0円</strong>
+          </div>
+          <div>
+            <span>上限消化</span>
+            <strong id="pointUsage">0%</strong>
+          </div>
+          <div>
+            <span>平均信頼</span>
+            <strong id="avgConfidence">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>レース別候補</h2>
+          <button class="mini-btn" id="recalcBtn" type="button">再計算</button>
+        </div>
+        <div id="candidateList" class="candidate-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>解析メモ</h2>
+        <div id="insights" class="insights"></div>
+      </section>
+
+      <section class="panel tickets-panel">
+        <div class="panel-heading">
+          <h2>買い目一覧</h2>
+          <button class="mini-btn" id="copyTicketsBtn" type="button">コピー</button>
+        </div>
+        <div id="tickets" class="tickets"></div>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="csvDialog" class="dialog">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h2>CSV取込</h2>
+        <button class="icon-close" value="cancel" aria-label="閉じる">×</button>
+      </div>
+      <p class="muted">列: race,number,name,odds,popularity,form,course,distance,jockey,pace,site,ai,manual</p>
+      <textarea id="csvInput" rows="12"></textarea>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel" type="submit">キャンセル</button>
+        <button class="btn ghost" id="applyCsvApiBtn" value="default" type="button">API取込</button>
+        <button class="btn primary" id="applyCsvBtn" value="default" type="button">取込</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="aiDialog" class="dialog">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h2>AI結果反映</h2>
+        <button class="icon-close" value="cancel" aria-label="閉じる">×</button>
+      </div>
+      <p class="muted">ChatGPTの回答JSONを貼り付けると、AI評価・サイト評価・手入力評価・メモへ反映します。</p>
+      <textarea id="aiInput" rows="12" placeholder='{"horses":[{"race":1,"number":7,"ai":82,"site":76,"manual":78,"comment":"穴候補"}],"memo":"全体メモ"}'></textarea>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel" type="submit">キャンセル</button>
+        <button class="btn primary" id="applyAiBtn" value="default" type="button">反映</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="app-footer">
+    予想支援ツールです。的中や利益を保証するものではありません。馬券購入は自己判断で行ってください。
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
